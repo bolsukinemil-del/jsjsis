@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FC • Футбольные карточки + Кликер</title>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a3b2e, #064e3b);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .game-container {
+            width: 1300px;
+            height: 800px;
+            background: linear-gradient(145deg, #1e4b3e, #0f3b2f);
+            border-radius: 40px;
+            padding: 15px;
+            box-shadow: 0 25px 50px -8px rgba(0,0,0,0.8), 0 0 0 3px #ffd700, 0 0 0 7px #0a3b2e;
+            border: 1px solid gold;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* ЗАГРУЗКА */
+        .loading-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0f3b2f, #1e4b3e);
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 40px;
+        }
+
+        .loading-logo {
+            font-size: 120px;
+            color: gold;
+            text-shadow: 0 10px 0 #7a4c1d, 0 20px 40px black;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .loading-bar-container {
+            width: 500px;
+            height: 30px;
+            background: rgba(0,0,0,0.7);
+            border-radius: 60px;
+            border: 3px solid gold;
+            overflow: hidden;
+        }
+
+        .loading-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, gold, #fbbf24);
+            transition: width 0.3s;
+        }
+
+        .loading-text {
+            color: white;
+            font-size: 28px;
+            font-weight: 900;
+            text-shadow: 0 3px 0 black, 0 0 20px gold;
+            background: rgba(0,0,0,0.5);
+            padding: 10px 40px;
+            border-radius: 60px;
+            border: 2px solid gold;
+        }
+
+        /* ЭКРАН АВТОРИЗАЦИИ */
+        .auth-screen {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(145deg, #1a3f34, #0e3228);
+            border-radius: 35px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 25px;
+            border: 4px solid gold;
+            box-shadow: inset 0 0 30px #00000077;
+            position: relative;
+            z-index: 1000;
+        }
+
+        .auth-screen h2 {
+            color: gold;
+            font-size: 56px;
+            text-shadow: 0 5px 0 #7a4c1d, 0 10px 20px black;
+            letter-spacing: 4px;
+        }
+
+        .auth-screen input {
+            width: 300px;
+            padding: 18px 25px;
+            border: none;
+            border-radius: 60px;
+            background: #1d4e3d;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            outline: 3px solid transparent;
+            transition: 0.2s;
+            border: 2px solid gold;
+            text-align: center;
+        }
+
+        .auth-screen input::placeholder {
+            color: #a7f3d0;
+        }
+
+        .auth-screen input:focus {
+            outline: 3px solid gold;
+            background: #1d5e4a;
+        }
+
+        .auth-screen button {
+            width: 280px;
+            padding: 18px;
+            border: none;
+            border-radius: 60px;
+            background: linear-gradient(145deg, gold, #fbbf24);
+            color: #1e4b3e;
+            font-size: 28px;
+            font-weight: 900;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 10px 0 #7a4c1d, 0 5px 30px gold;
+            border: 2px solid #ffeb99;
+        }
+
+        .auth-screen button:active {
+            transform: translateY(8px);
+            box-shadow: 0 2px 0 #7a4c1d;
+        }
+
+        /* ГЛАВНОЕ МЕНЮ */
+        .main-menu {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(145deg, #1e4b3e, #0f3b2f);
+            border-radius: 35px;
+            position: relative;
+            display: none;
+            border: 4px solid gold;
+            box-shadow: inset 0 0 40px #00000088;
+            overflow: hidden;
+            padding: 20px;
+        }
+
+        /* Верхняя панель */
+        .top-panel {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 25px;
+            padding: 15px;
+            background: linear-gradient(180deg, #1d5e4a, #134335);
+            border-radius: 60px;
+            border: 3px solid gold;
+            margin-bottom: 20px;
+        }
+
+        .currency {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 28px;
+            font-weight: 900;
+        }
+
+        .gems {
+            background: #0e3228;
+            color: #7df0ff;
+            padding: 10px 30px;
+            border-radius: 60px;
+            border: 3px solid #00ffff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-shadow: 0 0 10px cyan;
+            box-shadow: 0 0 25px #00ffff99;
+        }
+
+        .coins {
+            background: #0e3228;
+            color: gold;
+            padding: 10px 30px;
+            border-radius: 60px;
+            border: 3px solid gold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-shadow: 0 0 10px gold;
+            box-shadow: 0 0 25px gold;
+        }
+
+        /* ЛЕВАЯ ПАНЕЛЬ С КЛИКЕРОМ */
+        .left-panel {
+            position: absolute;
+            top: 120px;
+            left: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .clicker-btn {
+            width: 200px;
+            height: 200px;
+            background: radial-gradient(circle at 30% 30%, gold, #b45309);
+            border-radius: 50%;
+            border: 6px solid white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 15px 0 #7a4c1d, 0 20px 30px black;
+            transition: 0.1s;
+            color: #1e4b3e;
+            font-weight: 900;
+            font-size: 28px;
+        }
+
+        .clicker-btn:active {
+            transform: translateY(10px);
+            box-shadow: 0 5px 0 #7a4c1d, 0 15px 30px black;
+        }
+
+        .clicker-stats {
+            background: #1d5e4a;
+            padding: 15px;
+            border-radius: 30px;
+            border: 3px solid gold;
+            color: white;
+            text-align: center;
+        }
+
+        .upgrade-btn {
+            background: #4ade80;
+            color: #0e3228;
+            padding: 15px;
+            border-radius: 30px;
+            font-weight: 900;
+            cursor: pointer;
+            border: 3px solid gold;
+            margin-top: 10px;
+        }
+
+        .upgrade-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* ПРАВАЯ ПАНЕЛЬ НАВИГАЦИИ */
+        .nav-buttons {
+            position: absolute;
+            top: 120px;
+            right: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: #1d5e4a;
+            color: white;
+            padding: 18px 30px;
+            border-radius: 60px;
+            font-size: 24px;
+            font-weight: 900;
+            border: 3px solid gold;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 0 20px gold;
+            min-width: 250px;
+            text-align: center;
+        }
+
+        .nav-btn:hover {
+            transform: scale(1.05);
+            background: #2a705b;
+            box-shadow: 0 0 40px gold;
+        }
+
+        .nav-btn.sell {
+            border-color: #ff6b6b;
+            box-shadow: 0 0 20px #ff6b6b;
+        }
+
+        .nav-btn.shop {
+            border-color: #4ade80;
+            box-shadow: 0 0 20px #4ade80;
+        }
+
+        .nav-btn.trade {
+            border-color: #8b5cf6;
+            box-shadow: 0 0 20px #a78bfa;
+        }
+
+        .pack-section {
+            position: absolute;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 50px;
+            z-index: 100;
+        }
+
+        .pack {
+            width: 220px;
+            height: 260px;
+            background: linear-gradient(145deg, #4b5565, #2d3748);
+            border-radius: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: 0.3s;
+            border: 6px solid gold;
+            box-shadow: 0 20px 0 #5f3f1a, 0 30px 40px black;
+            color: white;
+            font-size: 24px;
+            font-weight: 900;
+            gap: 15px;
+        }
+
+        .pack:active {
+            transform: translateY(15px);
+            box-shadow: 0 5px 0 #5f3f1a, 0 20px 30px black;
+        }
+
+        .pack.ultra {
+            background: linear-gradient(145deg, #8b5cf6, #6d28d9);
+            border-color: #fbbf24;
+        }
+
+        .pack.weak {
+            background: linear-gradient(145deg, #4b5563, #1f2937);
+            border-color: #9ca3af;
+        }
+
+        .pack span {
+            background: #000000aa;
+            padding: 8px 20px;
+            border-radius: 60px;
+            font-size: 20px;
+            border: 2px solid gold;
+        }
+
+        /* МОДАЛКИ */
+        .modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 1100px;
+            height: 700px;
+            background: #0e3228;
+            border: 6px solid gold;
+            border-radius: 60px;
+            padding: 30px;
+            color: white;
+            z-index: 500;
+            display: none;
+            backdrop-filter: blur(10px);
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            font-size: 36px;
+        }
+
+        .close-btn {
+            background: #e94560;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 60px;
+            color: white;
+            font-weight: 900;
+            cursor: pointer;
+            border: 2px solid white;
+        }
+
+        /* СЕТКА КАРТОЧЕК */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            padding: 10px;
+        }
+
+        /* КАРТОЧКА ИГРОКА */
+        .player-card {
+            border: 4px solid gold;
+            border-radius: 30px;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+            min-height: 350px;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            transition: 0.2s;
+        }
+
+        .player-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.6);
+        }
+
+        .sell-overlay {
+            background: #ff6b6b;
+            color: white;
+            padding: 10px;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: 900;
+            border: 2px solid white;
+            cursor: pointer;
+            margin-top: 10px;
+            text-align: center;
+            background: rgba(255,107,107,0.9);
+        }
+
+        .sell-overlay:hover {
+            background: #ff4444;
+        }
+
+        .buy-overlay {
+            background: #4ade80;
+            color: #0e3228;
+            padding: 10px;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: 900;
+            border: 2px solid gold;
+            cursor: pointer;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .buy-overlay:hover {
+            background: #22c55e;
+        }
+
+        /* МОДАЛКА ИГРОКОВ */
+        .players-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 1100px;
+            height: 700px;
+            background: #0e3228;
+            border: 6px solid gold;
+            border-radius: 60px;
+            padding: 30px;
+            color: white;
+            z-index: 600;
+            display: none;
+            overflow-y: auto;
+        }
+
+        .player-item {
+            background: #1d5e4a;
+            margin: 10px 0;
+            padding: 20px;
+            border-radius: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: 0.2s;
+        }
+
+        .player-item:hover {
+            border-color: gold;
+        }
+
+        .online-indicator {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 10px #22c55e;
+            margin-right: 10px;
+        }
+
+        .offline-indicator {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #6b7280;
+            margin-right: 10px;
+        }
+
+        .friend-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .small-card {
+            width: 100%;
+            aspect-ratio: 2/3;
+            background-size: cover;
+            background-position: center;
+            border: 2px solid gold;
+            border-radius: 15px;
+        }
+
+        .back-btn {
+            background: #1d5e4a;
+            color: white;
+            border: 2px solid gold;
+            padding: 10px 20px;
+            border-radius: 60px;
+            cursor: pointer;
+            margin-right: 20px;
+        }
+
+        /* МОДАЛКА ТРЕЙДА */
+        .trade-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 1200px;
+            height: 700px;
+            background: #0e3228;
+            border: 6px solid #8b5cf6;
+            border-radius: 60px;
+            padding: 30px;
+            color: white;
+            z-index: 700;
+            display: none;
+            backdrop-filter: blur(10px);
+            overflow-y: auto;
+        }
+
+        .users-list {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .user-item {
+            background: #1d5e4a;
+            padding: 20px;
+            border-radius: 30px;
+            text-align: center;
+            cursor: pointer;
+            border: 2px solid #8b5cf6;
+            transition: 0.2s;
+            position: relative;
+        }
+
+        .user-item:hover {
+            border-color: gold;
+            transform: scale(1.05);
+        }
+
+        .trade-offer {
+            display: flex;
+            gap: 30px;
+            margin-top: 20px;
+        }
+
+        .trade-side {
+            flex: 1;
+            background: #1d5e4a;
+            border-radius: 40px;
+            padding: 20px;
+            border: 3px solid #8b5cf6;
+        }
+
+        .trade-cards {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            min-height: 200px;
+        }
+
+        .trade-card {
+            background: #0e3228;
+            border: 2px solid gold;
+            border-radius: 20px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            background-size: cover;
+            background-position: center;
+            min-height: 150px;
+            position: relative;
+        }
+
+        .trade-card.selected {
+            border: 4px solid #4ade80;
+            transform: scale(1.05);
+        }
+
+        .trade-coins {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .trade-coins input {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 30px;
+            background: #1d5e4a;
+            border: 2px solid gold;
+            color: white;
+            font-size: 18px;
+        }
+
+        .trade-buttons {
+            display: flex;
+            gap: 20px;
+            margin-top: 30px;
+            justify-content: center;
+        }
+
+        .trade-btn {
+            padding: 15px 40px;
+            border: none;
+            border-radius: 60px;
+            font-size: 20px;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .send-offer {
+            background: #8b5cf6;
+            color: white;
+        }
+
+        .accept-offer {
+            background: #4ade80;
+            color: #0e3228;
+        }
+
+        .trade-offer-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 600px;
+            background: #0e3228;
+            border: 6px solid #8b5cf6;
+            border-radius: 60px;
+            padding: 30px;
+            color: white;
+            z-index: 800;
+            display: none;
+        }
+
+        /* АНИМАЦИЯ ВЫПАДЕНИЯ */
+        .pack-animation-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(15px);
+        }
+
+        .reveal-sequence {
+            position: relative;
+            width: 600px;
+            height: 400px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .reveal-item {
+            position: absolute;
+            width: 500px;
+            height: 300px;
+            background: #1d5e4a;
+            border: 8px solid gold;
+            border-radius: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 48px;
+            font-weight: 900;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            opacity: 0;
+            transition: opacity 1s ease-in-out;
+        }
+
+        .flash {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: white;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 2100;
+            transition: opacity 0.5s;
+        }
+
+        .flash-active {
+            animation: flashAnim 1s ease-out;
+        }
+
+        @keyframes flashAnim {
+            0% { opacity: 0; }
+            30% { opacity: 1; }
+            70% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        .reveal-timer {
+            color: white;
+            font-size: 24px;
+            margin-top: 30px;
+            background: #000000aa;
+            padding: 15px 40px;
+            border-radius: 60px;
+            border: 2px solid gold;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container" id="gameContainer">
+        <!-- ЗАГРУЗКА -->
+        <div class="loading-screen" id="loadingScreen">
+            <div class="loading-logo">⚽</div>
+            <div class="loading-text" id="loadingText">ЗАГРУЗКА... 0%</div>
+            <div class="loading-bar-container">
+                <div class="loading-bar" id="loadingBar"></div>
+            </div>
+        </div>
+
+        <!-- ЭКРАН АВТОРИЗАЦИИ -->
+        <div class="auth-screen" id="authScreen">
+            <h2>⚽ FC ⚽</h2>
+            <input type="text" id="loginInput" placeholder="ЛОГИН" value="player1">
+            <input type="password" id="passwordInput" placeholder="ПАРОЛЬ" value="123">
+            <button onclick="login()">ВОЙТИ</button>
+        </div>
+
+        <!-- ГЛАВНОЕ МЕНЮ -->
+        <div class="main-menu" id="mainMenu">
+            <!-- Верхняя панель -->
+            <div class="top-panel">
+                <div class="currency">
+                    <div class="gems">💎 <span id="gemsCount">2000</span></div>
+                    <div class="coins">🪙 <span id="coinsCount">5000000</span></div>
+                </div>
+            </div>
+
+            <!-- ЛЕВАЯ ПАНЕЛЬ - КЛИКЕР -->
+            <div class="left-panel">
+                <div class="clicker-btn" id="clickerBtn" onclick="clickGems()">
+                    👆<br>КЛИК
+                </div>
+                <div class="clicker-stats">
+                    <div>ЗА КЛИК: <span id="clickValue">10</span> 💎</div>
+                    <div>ВСЕГО КЛИКОВ: <span id="totalClicks">0</span></div>
+                    <div class="upgrade-btn" onclick="upgradeClicker()">
+                        УЛУЧШИТЬ
+                    </div>
+                </div>
+            </div>
+
+            <!-- Правая панель навигации -->
+            <div class="nav-buttons">
+                <div class="nav-btn" onclick="openPlayersList()">👥 ИГРОКИ</div>
+                <div class="nav-btn" onclick="openCollection()">⚽ МОИ ФУТБОЛИСТЫ</div>
+                <div class="nav-btn sell" onclick="openSell()">💰 ПРОДАЖА</div>
+                <div class="nav-btn shop" onclick="openShop()">🛒 МАГАЗИН</div>
+                <div class="nav-btn trade" onclick="openTrade()">🤝 ТРЕЙД</div>
+            </div>
+
+            <!-- Паки -->
+            <div class="pack-section">
+                <div class="pack ultra" onclick="buyPack('ultra')">
+                    ⚡ ULTRA PACK<br>
+                    <span>3000 💎</span>
+                </div>
+                <div class="pack weak" onclick="buyPack('weak')">
+                    💨 WEAK PACK<br>
+                    <span>1000 💎</span>
+                </div>
+            </div>
+
+            <!-- МОДАЛКА КОЛЛЕКЦИИ -->
+            <div class="modal" id="collectionModal">
+                <div class="modal-header">
+                    <h2>⚽ МОИ ФУТБОЛИСТЫ</h2>
+                    <div class="collection-stats" id="collectionStats">0/20</div>
+                    <div class="close-btn" onclick="closeCollection()">✕ ЗАКРЫТЬ</div>
+                </div>
+                <div class="cards-grid" id="collectionGrid"></div>
+            </div>
+
+            <!-- МОДАЛКА ПРОДАЖИ -->
+            <div class="modal" id="sellModal">
+                <div class="modal-header">
+                    <h2>💰 ПРОДАЖА ФУТБОЛИСТОВ</h2>
+                    <div class="close-btn" onclick="closeSell()">✕ ЗАКРЫТЬ</div>
+                </div>
+                <div class="cards-grid" id="sellGrid"></div>
+            </div>
+
+            <!-- МОДАЛКА МАГАЗИНА -->
+            <div class="modal" id="shopModal">
+                <div class="modal-header">
+                    <h2>🛒 МАГАЗИН ФУТБОЛИСТОВ</h2>
+                    <div class="close-btn" onclick="closeShop()">✕ ЗАКРЫТЬ</div>
+                </div>
+                <div class="cards-grid" id="shopGrid"></div>
+            </div>
+
+            <!-- МОДАЛКА ИГРОКОВ -->
+            <div class="players-modal" id="playersModal">
+                <div class="modal-header">
+                    <h2>👥 ВСЕ ИГРОКИ</h2>
+                    <div class="close-btn" onclick="closePlayersList()">✕ ЗАКРЫТЬ</div>
+                </div>
+                <div class="players-list" id="playersList"></div>
+            </div>
+
+            <!-- МОДАЛКА ТРЕЙДА -->
+            <div class="trade-modal" id="tradeModal">
+                <div class="modal-header">
+                    <h2>🤝 ТРЕЙД</h2>
+                    <div class="close-btn" onclick="closeTrade()">✕ ЗАКРЫТЬ</div>
+                </div>
+                <div class="users-list" id="usersList"></div>
+                <div id="tradeOffer" style="display: none;">
+                    <div class="trade-offer">
+                        <div class="trade-side">
+                            <h3>ВАШИ КАРТЫ</h3>
+                            <div class="trade-cards" id="myTradeCards"></div>
+                            <div class="trade-coins">
+                                <span>🪙</span>
+                                <input type="number" id="myTradeCoins" placeholder="МОНЕТЫ" value="0" min="0">
+                            </div>
+                        </div>
+                        <div class="trade-side">
+                            <h3 id="otherPlayerName">ИГРОК</h3>
+                            <div class="trade-cards" id="otherTradeCards"></div>
+                            <div class="trade-coins">
+                                <span>🪙</span>
+                                <input type="number" id="otherTradeCoins" placeholder="МОНЕТЫ" value="0" disabled>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="trade-buttons">
+                        <button class="trade-btn send-offer" onclick="sendTradeOffer()">ОТПРАВИТЬ ПРЕДЛОЖЕНИЕ</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- МОДАЛКА ПРЕДЛОЖЕНИЯ ТРЕЙДА -->
+            <div class="trade-offer-modal" id="tradeOfferModal">
+                <h2 style="color:#c4b5fd; margin-bottom:20px;">🤝 ПРЕДЛОЖЕНИЕ ТРЕЙДА</h2>
+                <div id="tradeOfferContent"></div>
+                <div class="trade-buttons" style="margin-top:30px;">
+                    <button class="trade-btn accept-offer" onclick="acceptIncomingTrade()">ПРИНЯТЬ</button>
+                    <button class="trade-btn sell-overlay" onclick="declineIncomingTrade()">ОТКЛОНИТЬ</button>
+                </div>
+            </div>
+
+            <!-- АНИМАЦИЯ ВЫПАДЕНИЯ -->
+            <div class="pack-animation-overlay" id="packAnimation">
+                <div class="reveal-sequence">
+                    <div class="reveal-item" id="revealCountry"></div>
+                    <div class="reveal-item" id="revealClub"></div>
+                    <div class="reveal-item" id="revealPosition"></div>
+                    <div class="reveal-item" id="revealPlayer"></div>
+                </div>
+                <div class="flash" id="flash"></div>
+                <div class="reveal-timer" id="revealTimer"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== FIREBASE ИНИЦИАЛИЗАЦИЯ ====================
+        const firebaseConfig = {
+            apiKey: "AIzaSyBLP_qnuLpPkStZG5oOM477C7s3CHK-Exs",
+            authDomain: "mobile-ad65e.firebaseapp.com",
+            databaseURL: "https://mobile-ad65e-default-rtdb.firebaseio.com",
+            projectId: "mobile-ad65e",
+            storageBucket: "mobile-ad65e.firebasestorage.app",
+            messagingSenderId: "95867339547",
+            appId: "1:95867339547:web:db00fadd467830569cc9be",
+            measurementId: "G-37VR6HGSR8"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // ==================== ВСЕ ССЫЛКИ НА КАРТИНКИ ====================
+        const images = {
+            loading: 'https://lh3.googleusercontent.com/d/1FZqKqHyHP7AYKz3MZdoyvUkA4EXU_R5u',
+            
+            // Старые игроки
+            ronaldo118: 'https://lh3.googleusercontent.com/d/1k3N9nzfJDkc0JWBeoOtp5fsZo34Hfz22',
+            haaland86: 'https://lh3.googleusercontent.com/d/1yQdud0lLLTTojK8Pi51hAgi3BR00xlHL',
+            haaland106: 'https://lh3.googleusercontent.com/d/1NcN2KDdumkndexKfRSga_pRksnm4dPsl',
+            yashin119: 'https://lh3.googleusercontent.com/d/1ZYlk3wCtq-sadHNWOdMWyG9Vti6v8oKB',
+            vitihnia101: 'https://lh3.googleusercontent.com/d/1nGbgoGxZVUCx0boj-y6yA1F6QRynBMom',
+            iniesta: 'https://lh3.googleusercontent.com/d/1j4awIrGxnmCGhcpdgKbmgT_02vPwW5Tm',
+            vandijk110: 'https://lh3.googleusercontent.com/d/1EQclEsA34D5N6-kgfsp2chd0-rzK8dhX',
+            eusebio116: 'https://lh3.googleusercontent.com/d/1XVcyNocEme2ytTI9jPgyKdEa6xrVSFpn',
+            eusebio112: 'https://lh3.googleusercontent.com/d/1_2h0XGE1iSlFiWWsaRUI4IvFIO4nl0V8',
+            donnarumma115: 'https://lh3.googleusercontent.com/d/1_3nN11xMONEXZNKNb29VgrFJKtUhgrpZ',
+            donnarumma111: 'https://lh3.googleusercontent.com/d/1iqpoxCdkbkxwq8KtdjUwjKZRXmeqTme7',
+            rcarlos118: 'https://lh3.googleusercontent.com/d/1yIMmJP5eIjApKnRUQdjBm0JKshpcFjua',
+            messi122: 'https://lh3.googleusercontent.com/d/14BRTR4zTtTMCr42Vhw5OdvWHUx7KvYch',
+            messi89: 'https://lh3.googleusercontent.com/d/1LGkJ2Eyyo6fZgK1mGXdwiRZgwFmf96SP',
+            pele: 'https://lh3.googleusercontent.com/d/1uApAzFPOi9CWAez16BDtIdb-IQPuVL4d',
+            
+            // Новые игроки (из предыдущего добавления)
+            vini116: 'https://lh3.googleusercontent.com/d/1cW471kVd5-CwMiUZuPN5EnjhsN3TEozK',
+            vini114: 'https://lh3.googleusercontent.com/d/1mTFgA2i0hUfLevBXB46ZIotkrqECI6TO',
+            neymar114: 'https://lh3.googleusercontent.com/d/1G5X1ofbDGYauMlu__AitvpXy6H6tXO7Q',
+            zidane99: 'https://lh3.googleusercontent.com/d/1Gj65JGzodahNwBCXvNBlG4VxZbOxTw9L',
+            zidane119: 'https://lh3.googleusercontent.com/d/17urW6GZbuLEARermtAoQjqXhVGlSm-qj',
+            
+            // СЕГОДНЯШНИЕ НОВЫЕ ИГРОКИ
+            xavi101: 'https://lh3.googleusercontent.com/d/1s8cWa0YGsrhfKEzUB3Rfsr0Q_2balsvM',
+            zico115: 'https://lh3.googleusercontent.com/d/1e6H-a6-zOzR0LRlOwUm5qPhNSgnOfgTY',
+            blokhin110: 'https://lh3.googleusercontent.com/d/1E3nHpzUbBAexcb2MocFYPttqcWzfPmB9',
+            rodrygo98: 'https://lh3.googleusercontent.com/d/1pxVftwFZAUQTXHE0X21rQFcqutVYkgC2',
+            maradona95: 'https://lh3.googleusercontent.com/d/1ykOKsg33IXMNlevOGgJJGS6-O05_fSPS',
+            maradona121: 'https://lh3.googleusercontent.com/d/1RaoVnGlPiqHB3PdSud6Pr5_gn7-_6IAj',
+            maradona119: 'https://lh3.googleusercontent.com/d/1S-yChconZzMMPEMTSZj4B3YT94A6CKam',
+            mbappe112: 'https://lh3.googleusercontent.com/d/1nM_2S7NQY5adpGnNmWRIhWXk_57KADTL',
+            felix101: 'https://lh3.googleusercontent.com/d/1txHmFb50_G80-ippbLd_8ZXABldfNv-p',
+            ronaldo114: 'https://lh3.googleusercontent.com/d/1RpfVCE9NHf42tdTt3hHwQkAEx4kSrE66',
+            
+            // Флаги
+            flagPortugal: 'https://lh3.googleusercontent.com/d/1ZJRAhJorDz67HDkcjexkV2t2Sf5wz8UJ',
+            flagArgentina: 'https://lh3.googleusercontent.com/d/1imAC4fPoWDsyOXkNmZ5TOYSnkQWauLxh',
+            flagItaly: 'https://lh3.googleusercontent.com/d/1oKEKEKdVrLJh5ziI9VFoOoLCkatT0yNl',
+            flagNorway: 'https://lh3.googleusercontent.com/d/1hQFwE2mm4Gr1aje_x7IxCWmh4wNlQqCd',
+            flagNetherlands: 'https://lh3.googleusercontent.com/d/1wifTWbZcFQ5jMek1LWBZ8VpIPUoJ6Gt4',
+            flagUSSR: 'https://lh3.googleusercontent.com/d/1TTG6gqnzDtAAzO_JIc7M26-nT_QdQZkO',
+            flagBrazil: 'https://lh3.googleusercontent.com/d/1-Obo9DmkP5sWU5ZBIdNezWUL2aebDeQc',
+            flagSpain: 'https://lh3.googleusercontent.com/d/1IC0eYRmgZuMtKfOADbFrm4ktpOk4IaK1',
+            flagFrance: 'https://lh3.googleusercontent.com/d/1O388_SNY2Yla6kqUqJlCZEHODLLMzpNn',
+            
+            // Клубы
+            clubPSG: 'https://lh3.googleusercontent.com/d/1yCRrfU7xrHDbkJEd4pjfGO3ma3kLCtqO',
+            clubInterMiami: 'https://lh3.googleusercontent.com/d/1f1Hi681UUDRceg529yr-mLRLnYJP2jmj',
+            clubManCity: 'https://lh3.googleusercontent.com/d/1JObUiYXYcg12TnysCLdzISqzCVB5DbUI',
+            clubLiverpool: 'https://lh3.googleusercontent.com/d/1BiR7uPZVoi-yIdNter209P_2kissu_xz',
+            clubBarcelona: 'https://lh3.googleusercontent.com/d/1YfEJ4OYop15rR5rrfPK7lQ5eVGYjCSjr',
+            clubIcon: 'https://lh3.googleusercontent.com/d/1OGN5SPueMYxQZcqziQamZOuv-qS-ESGa',
+            clubManUtd: 'https://lh3.googleusercontent.com/d/1_hNWk3wxF7LWxEJMkLCACXAIG2Kw1Q7f',
+            clubRealMadrid: 'https://lh3.googleusercontent.com/d/1YXb2O058Iz5MjfB_KL4DhQMhrH12cfYb',
+            clubAlNassr: 'https://lh3.googleusercontent.com/d/1DN2v64zX1CM9Gql7rNis9vzDtnJTtevF'
+        };
+
+        // ==================== ДАННЫЕ ФУТБОЛИСТОВ ====================
+        const players = [
+            // Старые игроки (первые 15)
+            { name: 'C.Ronaldo', rating: 118, country: 'Португалия', club: 'МЮ', position: 'Нап', countryFlag: images.flagPortugal, clubLogo: images.clubManUtd, image: images.ronaldo118, price: 4850000000, chance: { ultra: 1, weak: 0.5 } },
+            { name: 'E.Haaland', rating: 89, country: 'Норвегия', club: 'МС', position: 'Нап', countryFlag: images.flagNorway, clubLogo: images.clubManCity, image: images.haaland86, price: 150000000, chance: { ultra: 35, weak: 25 } },
+            { name: 'E.Haaland', rating: 106, country: 'Норвегия', club: 'МС', position: 'Нап', countryFlag: images.flagNorway, clubLogo: images.clubManCity, image: images.haaland106, price: 350000000, chance: { ultra: 20, weak: 15 } },
+            { name: 'L.Yashin', rating: 119, country: 'СССР', club: 'Икона', position: 'Врт', countryFlag: images.flagUSSR, clubLogo: images.clubIcon, image: images.yashin119, price: 8000000000, chance: { ultra: 0.1, weak: 0.01 } },
+            { name: 'F.Vitihnia', rating: 101, country: 'Португалия', club: 'ПСЖ', position: 'Цоп', countryFlag: images.flagPortugal, clubLogo: images.clubPSG, image: images.vitihnia101, price: 215000000, chance: { ultra: 11, weak: 7 } },
+            { name: 'Iniesta', rating: 109, country: 'Испания', club: 'Икона', position: 'Цп', countryFlag: images.flagSpain, clubLogo: images.clubIcon, image: images.iniesta, price: 1000000000, chance: { ultra: 6, weak: 3 } },
+            { name: 'Van Dijk', rating: 110, country: 'Нидерланды', club: 'Ливерпуль', position: 'Цз', countryFlag: images.flagNetherlands, clubLogo: images.clubLiverpool, image: images.vandijk110, price: 1750000000, chance: { ultra: 4.5, weak: 2.5 } },
+            { name: 'Eusebio', rating: 116, country: 'Португалия', club: 'Икона', position: 'Цфд', countryFlag: images.flagPortugal, clubLogo: images.clubIcon, image: images.eusebio116, price: 6245000000, chance: { ultra: 1.5, weak: 0.8 } },
+            { name: 'Eusebio', rating: 112, country: 'Португалия', club: 'Икона', position: 'Цфд', countryFlag: images.flagPortugal, clubLogo: images.clubIcon, image: images.eusebio112, price: 3250000000, chance: { ultra: 3.5, weak: 1.5 } },
+            { name: 'Donnarumma', rating: 115, country: 'Италия', club: 'ПСЖ', position: 'Врт', countryFlag: images.flagItaly, clubLogo: images.clubPSG, image: images.donnarumma115, price: 1750000000, chance: { ultra: 1.5, weak: 0.5 } },
+            { name: 'Donnarumma', rating: 111, country: 'Италия', club: 'ПСЖ', position: 'Врт', countryFlag: images.flagItaly, clubLogo: images.clubPSG, image: images.donnarumma111, price: 650000000, chance: { ultra: 6, weak: 3.5 } },
+            { name: 'R.Carlos', rating: 118, country: 'Бразилия', club: 'Икона', position: 'Пз', countryFlag: images.flagBrazil, clubLogo: images.clubIcon, image: images.rcarlos118, price: 14000000000, chance: { ultra: 1.5, weak: 0.8 } },
+            { name: 'L.Messi', rating: 122, country: 'Аргентина', club: 'Барса', position: 'Пв', countryFlag: images.flagArgentina, clubLogo: images.clubBarcelona, image: images.messi122, price: 30000000000, chance: { ultra: 0.01, weak: 0.001 } },
+            { name: 'L.Messi', rating: 89, country: 'Аргентина', club: 'Интер М', position: 'Пв', countryFlag: images.flagArgentina, clubLogo: images.clubInterMiami, image: images.messi89, price: 250000000, chance: { ultra: 15, weak: 10 } },
+            { name: 'Pelé', rating: 125, country: 'Бразилия', club: 'Икона', position: 'Цфд', countryFlag: images.flagBrazil, clubLogo: images.clubIcon, image: images.pele, price: 100000000000, chance: { ultra: 0.001, weak: 0.0001 } },
+            
+            // Новые игроки (из предыдущего добавления)
+            { name: 'Vini Jr.', rating: 116, country: 'Бразилия', club: 'Реал', position: 'Лв', countryFlag: images.flagBrazil, clubLogo: images.clubRealMadrid, image: images.vini116, price: 2000000000, chance: { ultra: 0.5, weak: 0.2 } },
+            { name: 'Vini Jr.', rating: 114, country: 'Бразилия', club: 'Реал', position: 'Лв', countryFlag: images.flagBrazil, clubLogo: images.clubRealMadrid, image: images.vini114, price: 1500000000, chance: { ultra: 1, weak: 0.5 } },
+            { name: 'Neymar Jr.', rating: 114, country: 'Бразилия', club: 'Икона', position: 'Лв', countryFlag: images.flagBrazil, clubLogo: images.clubIcon, image: images.neymar114, price: 2000000000, chance: { ultra: 0.5, weak: 0.2 } },
+            { name: 'Zidane', rating: 119, country: 'Франция', club: 'Икона', position: 'Цап', countryFlag: images.flagFrance, clubLogo: images.clubIcon, image: images.zidane119, price: 6000000000, chance: { ultra: 0.01, weak: 0.005 } },
+            { name: 'Zidane', rating: 99, country: 'Франция', club: 'Икона', position: 'Цап', countryFlag: images.flagFrance, clubLogo: images.clubIcon, image: images.zidane99, price: 200000000, chance: { ultra: 7, weak: 4 } },
+            
+            // СЕГОДНЯШНИЕ НОВЫЕ ИГРОКИ
+            { 
+                name: 'Xavi', 
+                rating: 101, 
+                country: 'Испания', 
+                club: 'Икона', 
+                position: 'Цп', 
+                countryFlag: images.flagSpain, 
+                clubLogo: images.clubIcon, 
+                image: images.xavi101, 
+                price: 400000000, 
+                chance: { ultra: 10, weak: 7 } 
+            },
+            { 
+                name: 'Zico', 
+                rating: 115, 
+                country: 'Бразилия', 
+                club: 'Икона', 
+                position: 'Цап', 
+                countryFlag: images.flagBrazil, 
+                clubLogo: images.clubIcon, 
+                image: images.zico115, 
+                price: 6500000000, 
+                chance: { ultra: 0.8, weak: 0.01 } 
+            },
+            { 
+                name: 'Олег Блохин', 
+                rating: 110, 
+                country: 'СССР', 
+                club: 'Икона', 
+                position: 'Нап', 
+                countryFlag: images.flagUSSR, 
+                clubLogo: images.clubIcon, 
+                image: images.blokhin110, 
+                price: 3000000000, 
+                chance: { ultra: 3.5, weak: 1 } 
+            },
+            { 
+                name: 'Rodrygo', 
+                rating: 98, 
+                country: 'Испания', 
+                club: 'Реал', 
+                position: 'Пв', 
+                countryFlag: images.flagSpain, 
+                clubLogo: images.clubRealMadrid, 
+                image: images.rodrygo98, 
+                price: 350000000, 
+                chance: { ultra: 8, weak: 5 } 
+            },
+            { 
+                name: 'Diego Maradona', 
+                rating: 95, 
+                country: 'Аргентина', 
+                club: 'Икона', 
+                position: 'Пв', 
+                countryFlag: images.flagArgentina, 
+                clubLogo: images.clubIcon, 
+                image: images.maradona95, 
+                price: 300000000, 
+                chance: { ultra: 9, weak: 6 } 
+            },
+            { 
+                name: 'Diego Maradona', 
+                rating: 121, 
+                country: 'Аргентина', 
+                club: 'Икона', 
+                position: 'Пв', 
+                countryFlag: images.flagArgentina, 
+                clubLogo: images.clubIcon, 
+                image: images.maradona121, 
+                price: 20000000000, 
+                chance: { ultra: 0.5, weak: 0.001 } 
+            },
+            { 
+                name: 'Diego Maradona', 
+                rating: 119, 
+                country: 'Аргентина', 
+                club: 'Икона', 
+                position: 'Пв', 
+                countryFlag: images.flagArgentina, 
+                clubLogo: images.clubIcon, 
+                image: images.maradona119, 
+                price: 17000000000, 
+                chance: { ultra: 1, weak: 0.01 } 
+            },
+            { 
+                name: 'K.Mbappe', 
+                rating: 112, 
+                country: 'Франция', 
+                club: 'Реал', 
+                position: 'Нап', 
+                countryFlag: images.flagFrance, 
+                clubLogo: images.clubRealMadrid, 
+                image: images.mbappe112, 
+                price: 10000000000, 
+                chance: { ultra: 3.5, weak: 1 } 
+            },
+            { 
+                name: 'J.Felix', 
+                rating: 101, 
+                country: 'Португалия', 
+                club: 'Аль Наср', 
+                position: 'Цап', 
+                countryFlag: images.flagPortugal, 
+                clubLogo: images.clubAlNassr, 
+                image: images.felix101, 
+                price: 1000000000, 
+                chance: { ultra: 7, weak: 4.5 } 
+            },
+            { 
+                name: 'C.Ronaldo', 
+                rating: 114, 
+                country: 'Португалия', 
+                club: 'Аль Наср', 
+                position: 'Нап', 
+                countryFlag: images.flagPortugal, 
+                clubLogo: images.clubAlNassr, 
+                image: images.ronaldo114, 
+                price: 5000000000, 
+                chance: { ultra: 1.5, weak: 0.5 } 
+            }
+        ];
+
+        // ==================== СОСТОЯНИЕ ИГРОКА ====================
+        let currentUser = null;
+        let myCards = [];
+
+        // Кликер
+        let clickLevel = 0; // 0 = 10, 1 = 35, 2 = 100
+        const clickValues = [10, 35, 100];
+        const upgradeCosts = [2000, 15000];
+        let totalClicks = 0;
+
+        // Трейд
+        let selectedTradeUser = null;
+        let myTradeCards = [];
+        let myTradeCoins = 0;
+        let incomingTrade = null;
+        let tradeListener = null;
+
+        // ==================== ЗАГРУЗКА ====================
+        function startLoading() {
+            const loadingScreen = document.getElementById('loadingScreen');
+            const authScreen = document.getElementById('authScreen');
+            const loadingBar = document.getElementById('loadingBar');
+            const loadingText = document.getElementById('loadingText');
+            
+            const times = [7, 8, 9, 10, 11];
+            const loadTime = times[Math.floor(Math.random() * times.length)];
+            
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += 1;
+                loadingBar.style.width = progress + '%';
+                loadingText.innerText = `ЗАГРУЗКА... ${progress}%`;
+                
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        loadingScreen.style.display = 'none';
+                        authScreen.style.display = 'flex';
+                    }, 500);
+                }
+            }, (loadTime * 1000) / 100);
+        }
+
+        // ==================== АВТОРИЗАЦИЯ ====================
+        function login() {
+            const login = document.getElementById('loginInput').value.trim();
+            const pass = document.getElementById('passwordInput').value.trim();
+            
+            if (!login || !pass) return alert('Введите логин и пароль');
+
+            database.ref('users/' + login).once('value', (snapshot) => {
+                const userData = snapshot.val();
+                
+                if (!userData) {
+                    const newUser = {
+                        password: pass,
+                        gems: 2000,
+                        coins: 5000000,
+                        cards: [],
+                        clickLevel: 0,
+                        totalClicks: 0
+                    };
+                    
+                    database.ref('users/' + login).set(newUser);
+                    currentUser = login;
+                    myCards = [];
+                    clickLevel = 0;
+                    totalClicks = 0;
+                    loadLocalUserData(newUser);
+                } else if (userData.password !== pass) {
+                    alert('Неверный пароль');
+                    return;
+                } else {
+                    currentUser = login;
+                    myCards = userData.cards || [];
+                    clickLevel = userData.clickLevel || 0;
+                    totalClicks = userData.totalClicks || 0;
+                    loadLocalUserData(userData);
+                }
+                
+                document.getElementById('clickValue').innerText = clickValues[clickLevel];
+                document.getElementById('totalClicks').innerText = totalClicks;
+                
+                setupFirebaseListeners();
+            });
+        }
+
+        function loadLocalUserData(userData) {
+            document.getElementById('gemsCount').innerText = userData.gems || 2000;
+            document.getElementById('coinsCount').innerText = userData.coins || 5000000;
+            
+            document.getElementById('authScreen').style.display = 'none';
+            document.getElementById('mainMenu').style.display = 'block';
+        }
+
+        function setupFirebaseListeners() {
+            const userRef = database.ref('online/' + currentUser);
+            userRef.set({
+                online: true,
+                lastSeen: Date.now()
+            });
+
+            userRef.onDisconnect().remove();
+
+            if (tradeListener) {
+                database.ref('trades/' + currentUser).off();
+            }
+            
+            tradeListener = database.ref('trades/' + currentUser).on('value', (snapshot) => {
+                const trade = snapshot.val();
+                if (trade) {
+                    incomingTrade = trade;
+                    showIncomingTrade();
+                }
+            });
+        }
+
+        function saveUserData() {
+            const gems = parseInt(document.getElementById('gemsCount').innerText);
+            const coins = parseInt(document.getElementById('coinsCount').innerText);
+            
+            database.ref('users/' + currentUser).update({
+                gems: gems,
+                coins: coins,
+                cards: myCards,
+                clickLevel: clickLevel,
+                totalClicks: totalClicks
+            });
+        }
+
+        // ==================== КЛИКЕР ====================
+        function clickGems() {
+            const currentGems = parseInt(document.getElementById('gemsCount').innerText);
+            const addGems = clickValues[clickLevel];
+            
+            document.getElementById('gemsCount').innerText = currentGems + addGems;
+            totalClicks++;
+            document.getElementById('totalClicks').innerText = totalClicks;
+            
+            saveUserData();
+        }
+
+        function upgradeClicker() {
+            const currentGems = parseInt(document.getElementById('gemsCount').innerText);
+            
+            if (clickLevel >= 2) {
+                alert('Максимальный уровень!');
+                return;
+            }
+            
+            const cost = upgradeCosts[clickLevel];
+            
+            if (currentGems < cost) {
+                alert(`Недостаточно самоцветов! Нужно ${cost}`);
+                return;
+            }
+            
+            document.getElementById('gemsCount').innerText = currentGems - cost;
+            clickLevel++;
+            document.getElementById('clickValue').innerText = clickValues[clickLevel];
+            
+            saveUserData();
+        }
+
+        // ==================== ПОКУПКА ПАКОВ ====================
+        function buyPack(type) {
+            const gems = parseInt(document.getElementById('gemsCount').innerText);
+            const cost = type === 'ultra' ? 3000 : 1000;
+            
+            if (gems < cost) {
+                alert('Недостаточно самоцветов!');
+                return;
+            }
+            
+            document.getElementById('gemsCount').innerText = gems - cost;
+            
+            const rand = Math.random() * 100;
+            let cumulative = 0;
+            pulledPlayer = null;
+            
+            const candidates = players.filter(p => p.chance && p.chance[type] > 0);
+            candidates.sort((a, b) => a.chance[type] - b.chance[type]);
+            
+            for (let player of candidates) {
+                cumulative += player.chance[type];
+                if (rand < cumulative) {
+                    pulledPlayer = player;
+                    break;
+                }
+            }
+            
+            if (!pulledPlayer) {
+                const sorted = [...players].sort((a, b) => b.chance[type] - a.chance[type]);
+                pulledPlayer = sorted[0];
+            }
+            
+            pulledGems = Math.floor(Math.random() * 201) + 150;
+            pulledCoins = Math.random() < 0.5 ? 25000000 : 0;
+            
+            startPackAnimation();
+        }
+
+        // ==================== АНИМАЦИЯ ====================
+        function startPackAnimation() {
+            const overlay = document.getElementById('packAnimation');
+            const country = document.getElementById('revealCountry');
+            const club = document.getElementById('revealClub');
+            const position = document.getElementById('revealPosition');
+            const player = document.getElementById('revealPlayer');
+            const flash = document.getElementById('flash');
+            const timer = document.getElementById('revealTimer');
+            
+            overlay.style.display = 'flex';
+            
+            country.style.opacity = '0';
+            club.style.opacity = '0';
+            position.style.opacity = '0';
+            player.style.opacity = '0';
+            
+            country.style.backgroundImage = `url('${pulledPlayer.countryFlag}')`;
+            club.style.backgroundImage = `url('${pulledPlayer.clubLogo}')`;
+            position.innerHTML = `<span style="font-size:60px;">⚽</span><br>${pulledPlayer.position}`;
+            position.style.backgroundImage = 'none';
+            player.style.backgroundImage = `url('${pulledPlayer.image}')`;
+            player.innerHTML = '';
+            
+            timer.innerText = '⚽⚽⚽';
+            
+            setTimeout(() => {
+                country.style.opacity = '1';
+                timer.innerText = '🌍 СТРАНА';
+            }, 100);
+            
+            setTimeout(() => {
+                country.style.opacity = '0';
+                club.style.opacity = '1';
+                timer.innerText = '🏟️ КЛУБ';
+            }, 2100);
+            
+            setTimeout(() => {
+                club.style.opacity = '0';
+                position.style.opacity = '1';
+                timer.innerText = '⚽ ПОЗИЦИЯ';
+            }, 4100);
+            
+            setTimeout(() => {
+                position.style.opacity = '0';
+                flash.classList.add('flash-active');
+                timer.innerText = '💫 ВСПЫШКА';
+                
+                setTimeout(() => {
+                    flash.classList.remove('flash-active');
+                    player.style.opacity = '1';
+                    timer.innerText = '🎉 ИГРОК!';
+                    
+                    setTimeout(() => {
+                        myCards.push(pulledPlayer);
+                        
+                        let rewards = `+${pulledGems} 💎`;
+                        if (pulledCoins > 0) {
+                            rewards += ` +${pulledCoins.toLocaleString()} 🪙`;
+                            document.getElementById('coinsCount').innerText = parseInt(document.getElementById('coinsCount').innerText) + pulledCoins;
+                        }
+                        
+                        document.getElementById('gemsCount').innerText = parseInt(document.getElementById('gemsCount').innerText) + pulledGems;
+                        
+                        alert(`Вы получили: ${pulledPlayer.name} ${pulledPlayer.rating}\n${rewards}`);
+                        
+                        overlay.style.display = 'none';
+                        saveUserData();
+                    }, 1500);
+                    
+                }, 100);
+            }, 6100);
+        }
+
+        // ==================== КОЛЛЕКЦИЯ ====================
+        function openCollection() {
+            const modal = document.getElementById('collectionModal');
+            const grid = document.getElementById('collectionGrid');
+            const stats = document.getElementById('collectionStats');
+            
+            grid.innerHTML = '';
+            
+            const counts = {};
+            myCards.forEach(card => {
+                const key = `${card.name}_${card.rating}`;
+                counts[key] = (counts[key] || 0) + 1;
+            });
+            
+            const uniqueCards = [];
+            myCards.forEach(card => {
+                const key = `${card.name}_${card.rating}`;
+                if (!uniqueCards.find(c => `${c.name}_${c.rating}` === key)) {
+                    uniqueCards.push(card);
+                }
+            });
+            
+            stats.innerText = `${uniqueCards.length}/${players.length}`;
+            
+            uniqueCards.forEach(card => {
+                const key = `${card.name}_${card.rating}`;
+                const count = counts[key];
+                
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'player-card';
+                cardDiv.style.backgroundImage = `url('${card.image}')`;
+                
+                if (count > 1) {
+                    const countDiv = document.createElement('div');
+                    countDiv.style.position = 'absolute';
+                    countDiv.style.top = '10px';
+                    countDiv.style.right = '10px';
+                    countDiv.style.background = 'gold';
+                    countDiv.style.color = 'black';
+                    countDiv.style.padding = '5px 15px';
+                    countDiv.style.borderRadius = '30px';
+                    countDiv.style.fontWeight = '900';
+                    countDiv.style.fontSize = '18px';
+                    countDiv.textContent = `x${count}`;
+                    cardDiv.appendChild(countDiv);
+                }
+                
+                grid.appendChild(cardDiv);
+            });
+            
+            modal.style.display = 'block';
+        }
+
+        function closeCollection() {
+            document.getElementById('collectionModal').style.display = 'none';
+        }
+
+        // ==================== ПРОДАЖА ====================
+        function openSell() {
+            const modal = document.getElementById('sellModal');
+            const grid = document.getElementById('sellGrid');
+            
+            grid.innerHTML = '';
+            
+            myCards.forEach((card, index) => {
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'player-card';
+                cardDiv.style.backgroundImage = `url('${card.image}')`;
+                
+                const sellBtn = document.createElement('div');
+                sellBtn.className = 'sell-overlay';
+                sellBtn.textContent = `💰 ПРОДАТЬ ЗА ${(card.price / 1000000).toFixed(1)}М`;
+                sellBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    sellCard(index);
+                };
+                
+                cardDiv.appendChild(sellBtn);
+                grid.appendChild(cardDiv);
+            });
+            
+            modal.style.display = 'block';
+        }
+
+        function closeSell() {
+            document.getElementById('sellModal').style.display = 'none';
+        }
+
+        function sellCard(index) {
+            const card = myCards[index];
+            const price = card.price;
+            
+            if (confirm(`Продать ${card.name} ${card.rating} за ${(price / 1000000).toFixed(1)}M монет?`)) {
+                myCards.splice(index, 1);
+                document.getElementById('coinsCount').innerText = parseInt(document.getElementById('coinsCount').innerText) + price;
+                saveUserData();
+                openSell();
+            }
+        }
+
+        // ==================== МАГАЗИН ====================
+        function openShop() {
+            const modal = document.getElementById('shopModal');
+            const grid = document.getElementById('shopGrid');
+            
+            grid.innerHTML = '';
+            
+            players.forEach((card, index) => {
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'player-card';
+                cardDiv.style.backgroundImage = `url('${card.image}')`;
+                
+                const buyBtn = document.createElement('div');
+                buyBtn.className = 'buy-overlay';
+                buyBtn.textContent = `🛒 КУПИТЬ ЗА ${(card.price / 1000000).toFixed(1)}М`;
+                buyBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    buyFromShop(index);
+                };
+                
+                cardDiv.appendChild(buyBtn);
+                grid.appendChild(cardDiv);
+            });
+            
+            modal.style.display = 'block';
+        }
+
+        function closeShop() {
+            document.getElementById('shopModal').style.display = 'none';
+        }
+
+        function buyFromShop(index) {
+            const card = players[index];
+            const price = card.price;
+            const currentCoins = parseInt(document.getElementById('coinsCount').innerText);
+            
+            if (currentCoins < price) {
+                alert('Недостаточно монет!');
+                return;
+            }
+            
+            if (confirm(`Купить ${card.name} ${card.rating} за ${(price / 1000000).toFixed(1)}M монет?`)) {
+                myCards.push(card);
+                document.getElementById('coinsCount').innerText = currentCoins - price;
+                saveUserData();
+                alert(`Поздравляем! Вы купили ${card.name} ${card.rating}!`);
+            }
+        }
+
+        // ==================== ИГРОКИ ====================
+        function openPlayersList() {
+            const modal = document.getElementById('playersModal');
+            const list = document.getElementById('playersList');
+            
+            list.innerHTML = '';
+            
+            database.ref('users').once('value', (snapshot) => {
+                const users = snapshot.val();
+                database.ref('online').once('value', (onlineSnapshot) => {
+                    const online = onlineSnapshot.val() || {};
+                    
+                    Object.keys(users).forEach(name => {
+                        if (name !== currentUser) {
+                            const div = document.createElement('div');
+                            div.className = 'player-item';
+                            
+                            const isOnline = online[name] && online[name].online;
+                            
+                            const cards = users[name].cards || [];
+                            const uniqueCards = [];
+                            cards.forEach(card => {
+                                const key = `${card.name}_${card.rating}`;
+                                if (!uniqueCards.find(c => `${c.name}_${c.rating}` === key)) {
+                                    uniqueCards.push(card);
+                                }
+                            });
+                            
+                            div.innerHTML = `
+                                <div style="display:flex; align-items:center;">
+                                    <div class="${isOnline ? 'online-indicator' : 'offline-indicator'}"></div>
+                                    <div>
+                                        <div style="font-size:24px; font-weight:900;">${name}</div>
+                                        <div>Карт: ${cards.length} (${uniqueCards.length} уникальных)</div>
+                                    </div>
+                                </div>
+                                <div>⭐ ${users[name].stars || 0}</div>
+                            `;
+                            
+                            div.onclick = () => showUserCards(name, cards);
+                            
+                            list.appendChild(div);
+                        }
+                    });
+                });
+            });
+            
+            modal.style.display = 'block';
+        }
+
+        function closePlayersList() {
+            document.getElementById('playersModal').style.display = 'none';
+        }
+
+        function showUserCards(username, cards) {
+            const modal = document.getElementById('playersModal');
+            const list = document.getElementById('playersList');
+            
+            list.innerHTML = `
+                <div style="display:flex; align-items:center; margin-bottom:20px;">
+                    <button class="back-btn" onclick="openPlayersList()">◀ НАЗАД</button>
+                    <div style="font-size:32px; font-weight:900;">${username}</div>
+                </div>
+            `;
+            
+            const cardsDiv = document.createElement('div');
+            cardsDiv.className = 'friend-cards-grid';
+            
+            cards.forEach(card => {
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'small-card';
+                cardDiv.style.backgroundImage = `url('${card.image}')`;
+                cardsDiv.appendChild(cardDiv);
+            });
+            
+            list.appendChild(cardsDiv);
+        }
+
+        // ==================== ТРЕЙД ====================
+        function openTrade() {
+            const modal = document.getElementById('tradeModal');
+            document.getElementById('tradeOffer').style.display = 'none';
+            modal.style.display = 'block';
+            updateUsersList();
+        }
+
+        function closeTrade() {
+            document.getElementById('tradeModal').style.display = 'none';
+        }
+
+        function updateUsersList() {
+            const usersList = document.getElementById('usersList');
+            usersList.innerHTML = '';
+            
+            database.ref('users').once('value', (snapshot) => {
+                const users = snapshot.val();
+                database.ref('online').once('value', (onlineSnapshot) => {
+                    const online = onlineSnapshot.val() || {};
+                    
+                    Object.keys(users).forEach(name => {
+                        if (name !== currentUser) {
+                            const div = document.createElement('div');
+                            div.className = 'user-item';
+                            
+                            const isOnline = online[name] && online[name].online;
+                            
+                            div.innerHTML = `
+                                <div class="${isOnline ? 'online-indicator' : 'offline-indicator'}" style="margin:0 auto 10px;"></div>
+                                <div style="font-size:24px; font-weight:900;">${name}</div>
+                                <div>🪙 ${users[name].coins.toLocaleString()}</div>
+                            `;
+                            
+                            div.onclick = () => selectTradeUser(name);
+                            
+                            usersList.appendChild(div);
+                        }
+                    });
+                });
+            });
+        }
+
+        function selectTradeUser(username) {
+            selectedTradeUser = username;
+            myTradeCards = [];
+            myTradeCoins = 0;
+            
+            document.getElementById('usersList').style.display = 'none';
+            document.getElementById('tradeOffer').style.display = 'block';
+            document.getElementById('otherPlayerName').textContent = username;
+            document.getElementById('otherTradeCards').innerHTML = '';
+            document.getElementById('otherTradeCoins').value = '0';
+            
+            updateMyTradeCards();
+        }
+
+        function updateMyTradeCards() {
+            const container = document.getElementById('myTradeCards');
+            container.innerHTML = '';
+            
+            myCards.forEach((card, index) => {
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'trade-card';
+                cardDiv.style.backgroundImage = `url('${card.image}')`;
+                
+                if (myTradeCards.includes(index)) {
+                    cardDiv.classList.add('selected');
+                }
+                
+                cardDiv.onclick = () => toggleTradeCard(index);
+                
+                container.appendChild(cardDiv);
+            });
+        }
+
+        function toggleTradeCard(index) {
+            const pos = myTradeCards.indexOf(index);
+            if (pos === -1) {
+                myTradeCards.push(index);
+            } else {
+                myTradeCards.splice(pos, 1);
+            }
+            updateMyTradeCards();
+        }
+
+        function sendTradeOffer() {
+            if (!selectedTradeUser) return;
+            
+            const coins = parseInt(document.getElementById('myTradeCoins').value) || 0;
+            const currentCoins = parseInt(document.getElementById('coinsCount').innerText);
+            
+            if (coins > currentCoins) {
+                alert('Недостаточно монет!');
+                return;
+            }
+            
+            const offer = {
+                from: currentUser,
+                cards: myTradeCards.map(i => myCards[i]),
+                coins: coins,
+                timestamp: Date.now()
+            };
+            
+            database.ref('trades/' + selectedTradeUser).set(offer);
+            
+            alert(`Предложение отправлено ${selectedTradeUser}!`);
+            
+            myTradeCards = [];
+            updateMyTradeCards();
+            document.getElementById('myTradeCoins').value = '0';
+        }
+
+        function showIncomingTrade() {
+            if (!incomingTrade) return;
+            
+            const content = document.getElementById('tradeOfferContent');
+            content.innerHTML = `
+                <div style="text-align:center; margin:20px;">
+                    <div style="font-size:28px; margin-bottom:20px;">${incomingTrade.from} предлагает:</div>
+                    <div class="friend-cards-grid" style="grid-template-columns:repeat(5,1fr);">
+                        ${incomingTrade.cards.map(card => 
+                            `<div class="small-card" style="background-image:url('${card.image}')"></div>`
+                        ).join('')}
+                    </div>
+                    ${incomingTrade.coins > 0 ? `<div style="font-size:24px; margin:20px;">+ 🪙 ${incomingTrade.coins.toLocaleString()}</div>` : ''}
+                </div>
+            `;
+            
+            document.getElementById('tradeOfferModal').style.display = 'block';
+        }
+
+        function acceptIncomingTrade() {
+            if (!incomingTrade) return;
+            
+            // Получаем данные отправителя
+            database.ref('users/' + incomingTrade.from).once('value', (snapshot) => {
+                const fromUser = snapshot.val();
+                
+                // Добавляем полученные карты
+                incomingTrade.cards.forEach(card => {
+                    myCards.push(card);
+                });
+                
+                // Добавляем монеты
+                if (incomingTrade.coins > 0) {
+                    document.getElementById('coinsCount').innerText = parseInt(document.getElementById('coinsCount').innerText) + incomingTrade.coins;
+                }
+                
+                // Убираем отправленные карты (те, что мы выбрали для обмена)
+                if (myTradeCards.length > 0) {
+                    myTradeCards.sort((a,b) => b - a).forEach(i => {
+                        myCards.splice(i, 1);
+                    });
+                }
+                
+                // Убираем отправленные монеты
+                const sentCoins = parseInt(document.getElementById('myTradeCoins').value) || 0;
+                if (sentCoins > 0) {
+                    document.getElementById('coinsCount').innerText = parseInt(document.getElementById('coinsCount').innerText) - sentCoins;
+                }
+                
+                // Сохраняем изменения
+                saveUserData();
+                
+                // Удаляем предложение
+                database.ref('trades/' + currentUser).remove();
+                
+                alert('Трейд завершен!');
+                document.getElementById('tradeOfferModal').style.display = 'none';
+                incomingTrade = null;
+                closeTrade();
+            });
+        }
+
+        function declineIncomingTrade() {
+            database.ref('trades/' + currentUser).remove();
+            document.getElementById('tradeOfferModal').style.display = 'none';
+            incomingTrade = null;
+        }
+
+        // ==================== ЗАПУСК ====================
+        window.onload = startLoading;
+    </script>
+</body>
+</html>
